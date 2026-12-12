@@ -12,7 +12,7 @@
 
 During a structured web application security assessment of the PortSwigger Web Security Academy SQL Injection lab suite, multiple high-severity SQL injection vulnerabilities were identified and verified across query parameters, session tracking cookies, and XML-formatted request bodies. 
 
-Insufficient input validation and direct string concatenation into backend SQL queries enabled unauthorized data retrieval, authentication bypass, database schema enumeration, conditional error extraction, and out-of-band (OAST) network interactions. If present in a production environment, these vulnerabilities would allow an unauthenticated attacker to compromise administrative accounts, exfiltrate sensitive user credentials, and bypass application-level security controls.
+Insufficient input validation and direct string concatenation into backend SQL queries enabled unauthorized data retrieval, authentication bypass, database schema enumeration, and out-of-band (OAST) DNS data exfiltration. If present in a production environment, these vulnerabilities would allow an unauthenticated attacker to compromise administrative accounts, exfiltrate sensitive user credentials, and bypass application-level security controls.
 
 ---
 
@@ -20,7 +20,7 @@ Insufficient input validation and direct string concatenation into backend SQL q
 
 | Attribute | Classification / Standard |
 | :--- | :--- |
-| **Vulnerability Name** | SQL Injection (In-Band, Blind Error-Based, Time-Based, and Out-of-Band) |
+| **Vulnerability Name** | SQL Injection (In-Band `UNION`, Blind, and Out-of-Band DNS Exfiltration) |
 | **Overall Severity** | **Critical** |
 | **OWASP Top 10** | A03:2021 / A05:2025 – Injection |
 | **CWE Mapping** | CWE-89: Improper Neutralization of Special Elements used in an SQL Command |
@@ -39,11 +39,11 @@ Insufficient input validation and direct string concatenation into backend SQL q
   * **Authentication Bypass:** Injecting `administrator'--` into the username field terminated the query prior to password verification, granting immediate administrative session access.
 
 ### 3.2 `UNION`-Based SQL Injection & Database Enumeration
-* **Affected Vector:** Application endpoints returning query results directly within the HTTP response body.
+* **Affected Vector:** Application endpoints returning query results directly within the HTTP response body (`GET /filter?category=`).
 * **Methodology:**
   1. **Column Count Determination:** Utilized `ORDER BY` increments and `UNION SELECT NULL` probes to identify the exact number of columns returned by the original query.
   2. **Data Type Verification:** Substituted string literals (`'a'`) into each `NULL` position to confirm which columns accepted text output.
-  3. **Schema & Credential Extraction:** Queried database metadata (`information_schema.tables`, `information_schema.columns`, `version()`, and `dual` on Oracle backends) to enumerate the `users` table and retrieve stored `administrator` credentials.
-* **Sample Payload (Oracle Database):**
+  3. **Schema & Credential Extraction:** Queried database metadata (`information_schema.tables`, `information_schema.columns`, `version()`, and `dual` on Oracle backends) to enumerate user tables and extract stored `administrator` credentials directly into the HTTP response.
+* **Sample Payload:**
   ```sql
-  ' UNION SELECT username || '~' || password FROM users--
+  ' UNION SELECT username, password FROM users--
